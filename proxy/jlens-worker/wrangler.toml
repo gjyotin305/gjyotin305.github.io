@@ -11,6 +11,10 @@ class_name = "Gate"
 tag = "v1"
 new_sqlite_classes = ["Gate"]
 
+# Workers Logs: keeps each request's log, searchable in the dashboard (Logs tab)
+[observability]
+enabled = true
+
 # Secrets, never committed (npx wrangler secret put <NAME>):
 #   ENDPOINTS         [{"name":"qwen","url":"https://…/v1","key":"…","models":["Qwen/Qwen3.5-9B"]},
 #                      {"name":"inkling","url":"https://…/v1","key":"…","models":["thinkingmachines/Inkling-2-Mini"]}]

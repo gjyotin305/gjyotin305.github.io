@@ -4,17 +4,35 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>JLENS console</title>
+<script>try { const t = localStorage.getItem("jlens.theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0a0714;--pane:#0d0919;--field:#140e28;--line:#3a2d66;--line2:#241a44;--text:#e6e3ff;--dim:#9a93c7;--dim2:#b8b2e0;
-  --cyan:#22e4ff;--mag:#ff2bd6;--pink:#ff7be5;--yellow:#ffe94d;--violet:#c9a7ff;--tpl:#8a83b8;--miss:#160f2c}
+:root{color-scheme:dark}
+/* themes: --cyan = data, --mag = accent/selection, --pink = loop bands, --yellow = warnings/pins, --violet = operator;
+   --heat is the heatmap colour as r,g,b; --ink-hi is text on a strong heat cell */
+:root,[data-theme=synthwave]{--bg:#0a0714;--pane:#0d0919;--field:#140e28;--line:#3a2d66;--line2:#241a44;--text:#e6e3ff;--dim:#9a93c7;--dim2:#b8b2e0;
+  --cyan:#22e4ff;--mag:#ff2bd6;--pink:#ff7be5;--yellow:#ffe94d;--violet:#c9a7ff;--tpl:#8a83b8;--miss:#160f2c;--miss-ink:#9d96c9;
+  --heat:34,228,255;--ink:#f3f1ff;--ink-hi:#061018;--input:#f0eeff;--ph:#7a73a8;--hd:#1f5566;--hd-p:#5c2a6e;
+  --sel-bg:rgba(255,43,214,.18);--scan:rgba(34,228,255,.012)}
+[data-theme=graphite]{--bg:#080808;--pane:#0c0c0b;--field:#161514;--line:#3a3835;--line2:#232220;--text:#e8e4dc;--dim:#8f8a82;--dim2:#b5afa5;
+  --cyan:#6cc4d4;--mag:#f0a840;--pink:#e2bf86;--yellow:#f5d77a;--violet:#d7d1c6;--tpl:#7b7770;--miss:#121110;--miss-ink:#7b7770;
+  --heat:95,184,200;--ink:#efebe3;--ink-hi:#071113;--input:#efebe3;--ph:#6e6a63;--hd:#2c4a50;--hd-p:#5a4526;
+  --sel-bg:rgba(240,168,64,.18);--scan:rgba(240,168,64,.012)}
+[data-theme=midnight]{--bg:#070707;--pane:#0b0b0b;--field:#141414;--line:#333;--line2:#1f1f1f;--text:#ebebeb;--dim:#999;--dim2:#bdbdbd;
+  --cyan:#22d3ee;--mag:#f5f5f5;--pink:#a5f3fc;--yellow:#fbbf24;--violet:#d4d4d4;--tpl:#808080;--miss:#121212;--miss-ink:#808080;
+  --heat:34,211,238;--ink:#f0f0f0;--ink-hi:#04161a;--input:#f0f0f0;--ph:#707070;--hd:#155e6b;--hd-p:#4a4a4a;
+  --sel-bg:rgba(255,255,255,.14);--scan:rgba(255,255,255,.012)}
+[data-theme=paper]{color-scheme:light;--bg:#f6f3ec;--pane:#fbf9f4;--field:#efeae0;--line:#c9c1b2;--line2:#e2dccf;--text:#1d1b18;--dim:#6d675d;--dim2:#4d483f;
+  --cyan:#0e7490;--mag:#be185d;--pink:#7c3aed;--yellow:#b45309;--violet:#6d28d9;--tpl:#8b8578;--miss:#ece6da;--miss-ink:#8b8578;
+  --heat:24,166,196;--ink:#1d1b18;--ink-hi:#04161b;--input:#1d1b18;--ph:#9a9388;--hd:#7fb3c2;--hd-p:#c9a3b8;
+  --sel-bg:rgba(190,24,93,.14);--scan:transparent}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 'JetBrains Mono',ui-monospace,monospace;display:flex;flex-direction:column}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:1px solid var(--mag);outline-offset:1px}
-.scan{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(34,228,255,.012) 0 1px,transparent 1px 3px);z-index:20}
+.scan{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,var(--scan) 0 1px,transparent 1px 3px);z-index:20}
 /* a pane = a box with its title set into the top border, like a TUI window */
 .pane{position:relative;border:1px solid var(--line);background:var(--pane);margin:14px 8px 8px;min-width:0}
 .pane>.ttl{position:absolute;top:-.8em;left:10px;padding:0 6px;background:var(--bg);color:var(--dim2);letter-spacing:.08em;white-space:nowrap}
@@ -40,7 +58,7 @@ body.folded #chat{flex:1 1 auto;max-width:1000px;margin-inline:auto}
 .flow{white-space:pre-wrap;word-break:break-word;font-size:14px}
 .tk{display:inline;background:none;border:0;padding:0 1px;margin:0;cursor:pointer;white-space:pre-wrap;color:var(--text);font-size:14px;line-height:1.7}
 .tk.tpl{color:var(--tpl);font-size:11px} .tk.never{color:var(--yellow);text-decoration:underline dotted}
-.tk.sel{outline:1px solid var(--mag);background-color:rgba(255,43,214,.18)!important}
+.tk.sel{outline:1px solid var(--mag);background-color:var(--sel-bg)!important}
 .badge{align-self:flex-start;background:none;border:0;padding:0;cursor:pointer;color:var(--dim);font-size:12px}
 .badge .bars{color:var(--cyan);letter-spacing:1px} .badge:hover{color:var(--text)} .turn.viewed .badge{color:var(--mag)}
 .idle,.plain{color:var(--dim)} .err{color:var(--yellow);white-space:pre-wrap}
@@ -53,8 +71,8 @@ form{display:flex;flex-direction:column;gap:6px;padding:8px 14px 10px;border-top
 .cfg input[type=number]{width:56px}
 #warn{color:var(--yellow)}
 form .pr{color:var(--mag);padding-bottom:4px}
-textarea{flex:1 1 auto;resize:none;background:transparent;border:0;padding:3px 0;color:#f0eeff;font-size:13px}
-textarea::placeholder{color:#7a73a8}
+textarea{flex:1 1 auto;resize:none;background:transparent;border:0;padding:3px 0;color:var(--input);font-size:13px}
+textarea::placeholder{color:var(--ph)}
 /* lens */
 #lens{flex:1 1 640px;display:flex;flex-direction:column;min-width:0}
 body.folded #lens{display:none}
@@ -76,13 +94,13 @@ body.folded #rail{display:flex}
 #grid .corner{color:var(--dim);font-size:10px;align-self:end}
 #grid .lab{color:var(--dim2);font-size:12px;white-space:pre;padding-right:8px}
 #grid .lab.final{color:var(--cyan)} #grid .lab .mk{color:var(--pink)}
-#grid .hd{position:sticky;top:0;z-index:1;background:var(--pane);border:0;border-bottom:1px solid #1f5566;padding:2px 4px;text-align:left;font-size:12px;white-space:pre;overflow:hidden;text-overflow:ellipsis;cursor:pointer;color:#f3f1ff}
-#grid .hd.p{border-bottom-color:#5c2a6e} #grid .hd.ctx{border-bottom-color:var(--line2);color:var(--dim)} #grid .hd.tpl{color:var(--tpl)} #grid .hd.sel{border-bottom:1px solid var(--mag);color:var(--mag)}
+#grid .hd{position:sticky;top:0;z-index:1;background:var(--pane);border:0;border-bottom:1px solid var(--hd);padding:2px 4px;text-align:left;font-size:12px;white-space:pre;overflow:hidden;text-overflow:ellipsis;cursor:pointer;color:var(--ink)}
+#grid .hd.p{border-bottom-color:var(--hd-p)} #grid .hd.ctx{border-bottom-color:var(--line2);color:var(--dim)} #grid .hd.tpl{color:var(--tpl)} #grid .hd.sel{border-bottom:1px solid var(--mag);color:var(--mag)}
 #grid .band{grid-column:1/-1;border:0;background:none;text-align:left;padding:6px 0 2px;color:var(--dim2);cursor:pointer;letter-spacing:.08em;font-size:11px}
 #grid .band.loop{color:var(--pink)} #grid .band.final{color:var(--cyan)}
 #grid .band span{position:sticky;left:0}
-#grid .c{border:0;padding:0 4px;height:22px;min-width:0;text-align:left;font-size:12px;white-space:pre;overflow:hidden;text-overflow:ellipsis;cursor:crosshair;color:#f3f1ff}
-#grid .c.hi{color:#061018} #grid .c.miss{background:var(--miss);color:#9d96c9}
+#grid .c{border:0;padding:0 4px;height:22px;min-width:0;text-align:left;font-size:12px;white-space:pre;overflow:hidden;text-overflow:ellipsis;cursor:crosshair;color:var(--ink)}
+#grid .c.hi{color:var(--ink-hi)} #grid .c.miss{background:var(--miss);color:var(--miss-ink)}
 #grid .c.sel{box-shadow:inset 1px 0 0 var(--mag),inset -1px 0 0 var(--mag)} #grid .c.pin{outline:1px solid var(--yellow);outline-offset:-1px}
 .empty{padding:28px 0;color:var(--dim)}
 /* inspector */
@@ -99,6 +117,9 @@ body.folded #rail{display:flex}
 <div id="top">
   <span class="brand">// MIA.JLENS</span><span class="sep">──</span>
   <label>model <select id="model" class="fld" style="min-width:230px"></select></label>
+  <label>theme <select id="theme" class="fld">
+    <option value="synthwave">synthwave</option><option value="graphite">graphite</option>
+    <option value="midnight">midnight</option><option value="paper">paper</option></select></label>
   <span id="eps"></span>
   <span id="link" class="down">○ link down</span>
 </div>
@@ -106,7 +127,7 @@ body.folded #rail{display:flex}
   <section id="chat" class="pane" aria-label="Conversation">
     <span class="ttl">┤ <b>CHANNEL</b> ├</span>
     <div id="msgs"></div>
-    <div class="keyline"><span>tint: known early<span class="ramp" style="background:linear-gradient(90deg,rgba(34,228,255,.85),rgba(34,228,255,.12))"></span>late</span><span style="color:var(--yellow)">dotted = never ≥ 0.5</span><span>lens ▕░▒▓█▏ = depth profile, shallow → deep</span></div>
+    <div class="keyline"><span>tint: known early<span class="ramp" style="background:linear-gradient(90deg,rgba(var(--heat),.85),rgba(var(--heat),.12))"></span>late</span><span style="color:var(--yellow)">dotted = never ≥ 0.5</span><span>lens ▕░▒▓█▏ = depth profile, shallow → deep</span></div>
     <form id="form">
       <div class="line">
         <span class="pr">&gt;</span>
@@ -138,7 +159,7 @@ body.folded #rail{display:flex}
       </div>
       <div id="profile" style="display:none"></div>
       <div class="cols" id="cols"></div>
-      <div class="cols"><span>P(actual next token) 0<span class="ramp" style="background:linear-gradient(90deg,rgba(34,228,255,.08),rgba(34,228,255,.9))"></span>1 · <span id="miss-key" style="background:var(--miss);padding:0 4px">not in top-k</span> <span id="mark-legend"></span></span></div>
+      <div class="cols"><span>P(actual next token) 0<span class="ramp" style="background:linear-gradient(90deg,rgba(var(--heat),.08),rgba(var(--heat),.9))"></span>1 · <span id="miss-key" style="background:var(--miss);padding:0 4px">not in top-k</span> <span id="mark-legend"></span></span></div>
       <div id="gridwrap"><div class="empty" id="empty">send a message: each turn's lens shows here.</div><div id="grid"></div></div>
     </div>
     <div id="insp" class="pane"><span class="ttl">┤ <b>INSPECT</b> <span id="insp-k">top-k</span> ├</span><div class="body" id="insp-body"><span class="plain">hover a cell; click to pin it.</span></div></div>
@@ -152,7 +173,7 @@ const S = { messages: [], turns: [], view: -1, col: -1, pin: null, closed: {}, b
 const vis = (t) => t === "" ? "∅" : t.replace(/\n/g, "↵").replace(/ /g, "·");
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const isTpl = (t) => /^<\|.*\|>$|^<\/?think>$/.test(t);
-const heat = (p) => `rgba(34,228,255,${(0.08 + 0.82 * p).toFixed(3)})`;
+const heat = (p) => `rgba(var(--heat),${(0.08 + 0.82 * p).toFixed(3)})`;
 const bar = (q, n = 14) => "█".repeat(Math.round(q * n)) + "░".repeat(n - Math.round(q * n));
 const shade = (q) => q < 0.25 ? "░" : q < 0.5 ? "▒" : q < 0.75 ? "▓" : "█";
 const cur = () => S.turns[S.view];
@@ -472,7 +493,7 @@ function renderChat() {
         if (tpl || k === 0) cls += " tpl";
         else if (!kn) cls += " never";
         else { const a = 0.85 - 0.75 * (T.layers.indexOf(kn.L) / Math.max(1, T.layers.length - 1));
-               style = ` style="background:rgba(34,228,255,${a.toFixed(2)});color:${a > 0.5 ? "#061018" : "#f3f1ff"}"`; }
+               style = ` style="background:rgba(var(--heat),${a.toFixed(2)});color:var(${a > 0.5 ? "--ink-hi" : "--ink"})"`; }
         if (t === S.view && k === S.col) cls += " sel";
         const lab = `token ${k} ${JSON.stringify(tok)}: ` + (k === 0 ? "first token" : kn ? `first P≥0.5 at layer ${kn.L} (${kn.p.toFixed(2)})` : "never reaches P 0.5");
         spans.push(`<button type="button" class="${cls}"${style} data-t="${t}" data-k="${k}" title="${esc(lab)}" aria-label="${esc(lab)}">${esc(tpl ? tok : tok.replace(/\n/g, "↵\n"))}</button>`);
@@ -678,6 +699,12 @@ $("msg").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftK
 $("think").addEventListener("click", () => { S.think = !S.think; const b = $("think"); b.setAttribute("aria-pressed", String(S.think)); b.textContent = S.think ? "[x] think" : "[ ] think"; b.classList.toggle("hot", S.think); });
 ["topk", "lmode"].forEach((id) => ["input", "change"].forEach((ev) => $(id).addEventListener(ev, updateWarn)));
 $("purge").addEventListener("click", reset);
+const THEMES = ["synthwave", "graphite", "midnight", "paper"];
+$("theme").value = THEMES.includes(document.documentElement.dataset.theme) ? document.documentElement.dataset.theme : "synthwave";
+$("theme").addEventListener("change", (e) => {
+  document.documentElement.dataset.theme = e.target.value;
+  try { localStorage.setItem("jlens.theme", e.target.value); } catch (err) {}
+});
 $("model").addEventListener("change", () => { updateStatus(false); reset(); loadLens(); });
 $("fold").addEventListener("click", () => document.body.classList.add("folded"));
 $("rail").addEventListener("click", () => document.body.classList.remove("folded"));

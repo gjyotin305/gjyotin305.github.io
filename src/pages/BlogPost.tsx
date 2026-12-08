@@ -98,6 +98,39 @@ const BlogPost = () => {
                       {children}
                     </blockquote>
                   ),
+                  img: ({ src, alt }) => {
+                    // ![caption](/clip.mp4) plays /clip.webm, falling back to /clip.mp4.
+                    if (src && /\.(mp4|webm)$/i.test(src)) {
+                      const base = src.replace(/\.(mp4|webm)$/i, "");
+                      const still =
+                        typeof window !== "undefined" &&
+                        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                      return (
+                        <video
+                          ref={(v) => {
+                            // React doesn't emit the muted attribute, which autoplay policies require.
+                            if (!v || v.dataset.ready) return;
+                            v.dataset.ready = "1";
+                            v.muted = true;
+                            if (!still) v.play().catch(() => {});
+                          }}
+                          className="w-full rounded border-2 border-primary/30 my-2"
+                          aria-label={alt}
+                          title={alt}
+                          controls
+                          autoPlay={!still}
+                          loop
+                          muted
+                          playsInline
+                          preload="metadata"
+                        >
+                          <source src={`${base}.webm`} type="video/webm" />
+                          <source src={`${base}.mp4`} type="video/mp4" />
+                        </video>
+                      );
+                    }
+                    return <img src={src} alt={alt} />;
+                  },
                   table: ({ children }) => (
                     <div className="overflow-x-auto mb-4">
                       <table className="min-w-full border-2 border-primary/30">{children}</table>
