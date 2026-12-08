@@ -9,6 +9,11 @@ lerna-debug.log*
 
 node_modules
 dist
+# written at deploy time from GitHub secrets; create it locally to point the console at a proxy
+public/artifacts/jlens/config.json
+# Cloudflare wrangler: local dev state/caches, and local secrets
+.wrangler/
+.dev.vars*
 dist-ssr
 *.local
 

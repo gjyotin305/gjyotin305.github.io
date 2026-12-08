@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JLENS console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0714;--pane:#0d0919;--field:#140e28;--line:#3a2d66;--line2:#241a44;--text:#e6e3ff;--dim:#9a93c7;--dim2:#b8b2e0;
+  --cyan:#22e4ff;--mag:#ff2bd6;--pink:#ff7be5;--yellow:#ffe94d;--violet:#c9a7ff;--tpl:#8a83b8;--miss:#160f2c}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 'JetBrains Mono',ui-monospace,monospace;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:1px solid var(--mag);outline-offset:1px}
+.scan{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(34,228,255,.012) 0 1px,transparent 1px 3px);z-index:20}
+/* a pane = a box with its title set into the top border, like a TUI window */
+.pane{position:relative;border:1px solid var(--line);background:var(--pane);margin:14px 8px 8px;min-width:0}
+.pane>.ttl{position:absolute;top:-.8em;left:10px;padding:0 6px;background:var(--bg);color:var(--dim2);letter-spacing:.08em;white-space:nowrap}
+.pane>.ttl b{color:var(--cyan);font-weight:700}
+.btn{background:none;border:0;padding:0 2px;cursor:pointer;color:var(--dim2);white-space:nowrap}
+.btn:hover{color:var(--text)} .btn.hot{color:var(--mag)} .btn:disabled{opacity:.45;cursor:wait}
+.fld{background:var(--field);border:0;border-bottom:1px solid var(--line);padding:2px 6px;color:var(--text)}
+/* top bar */
+#top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px 14px 2px;color:var(--dim)}
+#top .brand{color:var(--mag);font-weight:700;letter-spacing:.06em}
+#top .sep{color:var(--line)}
+#top label{display:flex;align-items:center;gap:8px}
+#link{margin-left:auto} #link.up{color:var(--cyan)} #link.down{color:var(--yellow)} #link.wait{color:var(--pink)}
+#eps{font-size:11px} #eps .up{color:var(--cyan)} #eps .down{color:var(--yellow)}
+/* layout */
+main{flex:1 1 auto;min-height:0;display:flex;padding:0 6px 6px}
+#chat{flex:0 1 460px;min-width:320px;display:flex;flex-direction:column}
+body.folded #chat{flex:1 1 auto;max-width:1000px;margin-inline:auto}
+#msgs{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 14px 10px;display:flex;flex-direction:column;gap:12px}
+.turn{display:flex;flex-direction:column;gap:6px;padding-left:8px;border-left:1px solid var(--line2)}
+.turn.viewed{border-left-color:var(--mag)}
+.who{letter-spacing:.1em} .who.SYS{color:var(--dim2)} .who.USR{color:var(--violet)} .who.MDL{color:var(--cyan)} .who.TOOL{color:var(--pink)}
+.flow{white-space:pre-wrap;word-break:break-word;font-size:14px}
+.tk{display:inline;background:none;border:0;padding:0 1px;margin:0;cursor:pointer;white-space:pre-wrap;color:var(--text);font-size:14px;line-height:1.7}
+.tk.tpl{color:var(--tpl);font-size:11px} .tk.never{color:var(--yellow);text-decoration:underline dotted}
+.tk.sel{outline:1px solid var(--mag);background-color:rgba(255,43,214,.18)!important}
+.badge{align-self:flex-start;background:none;border:0;padding:0;cursor:pointer;color:var(--dim);font-size:12px}
+.badge .bars{color:var(--cyan);letter-spacing:1px} .badge:hover{color:var(--text)} .turn.viewed .badge{color:var(--mag)}
+.idle,.plain{color:var(--dim)} .err{color:var(--yellow);white-space:pre-wrap}
+.keyline{display:flex;flex-wrap:wrap;gap:4px 12px;padding:6px 14px;border-top:1px solid var(--line2);color:var(--dim);font-size:11px}
+.ramp{display:inline-block;width:90px;height:8px;vertical-align:middle;margin:0 6px}
+form{display:flex;flex-direction:column;gap:6px;padding:8px 14px 10px;border-top:1px solid var(--line2)}
+.line{display:flex;align-items:flex-end;gap:10px}
+.cfg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;color:var(--dim);font-size:12px}
+.cfg label{display:flex;align-items:center;gap:6px}
+.cfg input[type=number]{width:56px}
+#warn{color:var(--yellow)}
+form .pr{color:var(--mag);padding-bottom:4px}
+textarea{flex:1 1 auto;resize:none;background:transparent;border:0;padding:3px 0;color:#f0eeff;font-size:13px}
+textarea::placeholder{color:#7a73a8}
+/* lens */
+#lens{flex:1 1 640px;display:flex;flex-direction:column;min-width:0}
+body.folded #lens{display:none}
+#rail{display:none;width:34px;margin:14px 6px 8px;border:1px solid var(--line);background:var(--pane);color:var(--dim2);cursor:pointer;flex-direction:column;align-items:center;padding:10px 0;gap:10px}
+body.folded #rail{display:flex}
+#rail .v{writing-mode:vertical-rl;letter-spacing:.2em}
+.lhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 16px;padding:12px 14px 4px;color:var(--dim);font-size:11px}
+#tabs{display:flex;flex-wrap:wrap;gap:2px 10px}
+#tabs .btn.on{color:var(--mag)}
+#mark-legend{color:var(--pink)}
+#profile{margin:6px 14px 4px;border:1px solid var(--line2);padding:6px 10px;font-size:12px;white-space:pre}
+#profile .ph{display:flex;justify-content:space-between;color:var(--dim)}
+#profile .pl{display:flex;gap:12px} #profile .pl .n{width:170px;overflow:hidden;text-overflow:ellipsis;color:var(--dim2)}
+#profile .pl .b{color:var(--cyan)} #profile .pl.loop .n{color:var(--pink)} #profile .pl.final .n{color:var(--cyan)}
+.cols{display:flex;flex-wrap:wrap;gap:4px 14px;padding:2px 14px 4px;color:var(--dim);font-size:11px}
+#gridwrap{flex:1 1 auto;min-height:0;overflow:auto;padding:4px 14px 10px}
+#grid{display:grid;gap:1px}
+#grid .corner,#grid .lab{position:sticky;left:0;background:var(--pane);z-index:2}
+#grid .corner{color:var(--dim);font-size:10px;align-self:end}
+#grid .lab{color:var(--dim2);font-size:12px;white-space:pre;padding-right:8px}
+#grid .lab.final{color:var(--cyan)} #grid .lab .mk{color:var(--pink)}
+#grid .hd{position:sticky;top:0;z-index:1;background:var(--pane);border:0;border-bottom:1px solid #1f5566;padding:2px 4px;text-align:left;font-size:12px;white-space:pre;overflow:hidden;text-overflow:ellipsis;cursor:pointer;color:#f3f1ff}
+#grid .hd.p{border-bottom-color:#5c2a6e} #grid .hd.ctx{border-bottom-color:var(--line2);color:var(--dim)} #grid .hd.tpl{color:var(--tpl)} #grid .hd.sel{border-bottom:1px solid var(--mag);color:var(--mag)}
+#grid .band{grid-column:1/-1;border:0;background:none;text-align:left;padding:6px 0 2px;color:var(--dim2);cursor:pointer;letter-spacing:.08em;font-size:11px}
+#grid .band.loop{color:var(--pink)} #grid .band.final{color:var(--cyan)}
+#grid .band span{position:sticky;left:0}
+#grid .c{border:0;padding:0 4px;height:22px;min-width:0;text-align:left;font-size:12px;white-space:pre;overflow:hidden;text-overflow:ellipsis;cursor:crosshair;color:#f3f1ff}
+#grid .c.hi{color:#061018} #grid .c.miss{background:var(--miss);color:#9d96c9}
+#grid .c.sel{box-shadow:inset 1px 0 0 var(--mag),inset -1px 0 0 var(--mag)} #grid .c.pin{outline:1px solid var(--yellow);outline-offset:-1px}
+.empty{padding:28px 0;color:var(--dim)}
+/* inspector */
+#insp{margin:10px 8px 4px}
+#insp .body{padding:12px 14px 8px;font-size:12px;white-space:pre;max-height:240px;overflow-y:auto}
+#insp .row{display:flex;gap:12px} #insp .row.hit{color:var(--mag)}
+#insp .t{width:220px;overflow:hidden;text-overflow:ellipsis} #insp .bar{color:var(--cyan)} #insp .row.hit .bar{color:var(--mag)}
+#insp .head{color:var(--dim2);margin-bottom:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div class="scan" aria-hidden="true"></div>
+<div id="top">
+  <span class="brand">// MIA.JLENS</span><span class="sep">──</span>
+  <label>model <select id="model" class="fld" style="min-width:230px"></select></label>
+  <span id="eps"></span>
+  <span id="link" class="down">○ link down</span>
+</div>
+<main>
+  <section id="chat" class="pane" aria-label="Conversation">
+    <span class="ttl">┤ <b>CHANNEL</b> ├</span>
+    <div id="msgs"></div>
+    <div class="keyline"><span>tint: known early<span class="ramp" style="background:linear-gradient(90deg,rgba(34,228,255,.85),rgba(34,228,255,.12))"></span>late</span><span style="color:var(--yellow)">dotted = never ≥ 0.5</span><span>lens ▕░▒▓█▏ = depth profile, shallow → deep</span></div>
+    <form id="form">
+      <div class="line">
+        <span class="pr">&gt;</span>
+        <label for="msg" class="sr">Message</label>
+        <textarea id="msg" rows="2" placeholder="transmit to model_"></textarea>
+        <button id="send" class="btn hot" type="submit">[ send ]</button>
+      </div>
+      <div class="cfg">
+        <button id="think" class="btn hot" type="button" aria-pressed="true" title="Let the model think first (off: its chat template's no-thinking switch)">[x] think</button>
+        <label>top-k <input id="topk" class="fld" type="number" min="1" max="10" value="5"></label>
+        <label>max <input id="maxtok" class="fld" type="number" min="1" max="512" value="256"></label>
+        <label>layers <select id="lmode" class="fld">
+          <option value="all">all</option><option value="2nd">every 2nd</option><option value="4th">every 4th</option>
+          <option value="last">last band</option><option value="custom">custom</option></select></label>
+        <input id="lcustom" class="fld" placeholder="12,24,30-36" style="width:130px;display:none" aria-label="custom layers">
+        <span id="warn"></span>
+        <button id="purge" class="btn" type="button" style="margin-left:auto">[ purge ]</button>
+      </div>
+      <div id="ts"></div>
+    </form>
+  </section>
+  <button id="rail" type="button" aria-expanded="false" aria-label="Show the lens panel">«<span class="v">PROBE</span></button>
+  <section id="lens" aria-label="Lens">
+    <div class="pane" style="flex:1 1 auto;display:flex;flex-direction:column;min-height:0">
+      <span class="ttl">┤ <b>PROBE</b> <span id="probe-title">layer × token</span> ├</span>
+      <div class="lhead">
+        <div id="tabs"></div>
+        <span><span id="lat"></span> <button id="fold" class="btn" type="button" aria-expanded="true" aria-label="Fold the lens panel to the side">[ » fold ]</button></span>
+      </div>
+      <div id="profile" style="display:none"></div>
+      <div class="cols" id="cols"></div>
+      <div class="cols"><span>P(actual next token) 0<span class="ramp" style="background:linear-gradient(90deg,rgba(34,228,255,.08),rgba(34,228,255,.9))"></span>1 · <span id="miss-key" style="background:var(--miss);padding:0 4px">not in top-k</span> <span id="mark-legend"></span></span></div>
+      <div id="gridwrap"><div class="empty" id="empty">send a message: each turn's lens shows here.</div><div id="grid"></div></div>
+    </div>
+    <div id="insp" class="pane"><span class="ttl">┤ <b>INSPECT</b> <span id="insp-k">top-k</span> ├</span><div class="body" id="insp-body"><span class="plain">hover a cell; click to pin it.</span></div></div>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const S = { messages: [], turns: [], view: -1, col: -1, pin: null, closed: {}, busy: false, pending: null, error: null,
+            think: true, served: null, layout: null, show: { prompt: false, context: false }, profile: true };
+const vis = (t) => t === "" ? "∅" : t.replace(/\n/g, "↵").replace(/ /g, "·");
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const isTpl = (t) => /^<\|.*\|>$|^<\/?think>$/.test(t);
+const heat = (p) => `rgba(34,228,255,${(0.08 + 0.82 * p).toFixed(3)})`;
+const bar = (q, n = 14) => "█".repeat(Math.round(q * n)) + "░".repeat(n - Math.round(q * n));
+const shade = (q) => q < 0.25 ? "░" : q < 0.5 ? "▒" : q < 0.75 ? "▓" : "█";
+const cur = () => S.turns[S.view];
+
+// ---- static client: what server.py + client_simple.py did, in the browser, through the JLENS proxy -------------
+// The proxy (proxy/jlens-worker) holds the deployments' URLs and API keys; this page only knows the proxy's URL.
+const CAPS = { top_k: 10, max_tokens: 512 };          // the proxy's limits
+const C = { proxy: "", turnstile: "", layers: {}, tok: {}, vocab: {}, down: new Set(), ticket: {}, quota: {}, limit: 10 };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function px(path, opts) {                       // a proxy call; throws with the server's own message
+  if (!C.proxy) throw new Error("the console is not configured on this site");
+  const r = await fetch(C.proxy + path, opts);
+  if (!r.ok) {
+    const t = await r.text().catch(() => "");
+    let m = t;
+    try { const j = JSON.parse(t); m = (j.error && j.error.message) || j.message || j.detail || t; } catch {}
+    const e = new Error(`HTTP ${r.status}: ${String(m).slice(0, 600)}`); e.status = r.status; e.text = t; throw e;
+  }
+  return r;
+}
+const post = (path, body, headers = {}) =>
+  px(path, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+
+// the human check: an invisible Turnstile widget, run once per chat turn (its tokens are single-use)
+let TS = null;
+async function loadTurnstile(sitekey) {
+  if (!sitekey) return;
+  await new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    s.onload = res; s.onerror = () => rej(new Error("could not load the human check"));
+    document.head.appendChild(s);
+  });
+  TS = { wait: null };
+  TS.id = turnstile.render("#ts", { sitekey, execution: "execute", appearance: "interaction-only", theme: "dark",
+    callback: (t) => { if (TS.wait) TS.wait.res(t); TS.wait = null; },
+    "error-callback": (code) => { if (TS.wait) TS.wait.rej(new Error(`human check failed (${code}); reload the page`)); TS.wait = null; return true; } });
+}
+function humanToken() {
+  if (!TS) return Promise.reject(new Error("the human check did not load; reload the page"));
+  return new Promise((res, rej) => { TS.wait = { res, rej }; turnstile.reset(TS.id); turnstile.execute(TS.id); });
+}
+
+// one counted chat turn through the proxy: human check, quota, and the ticket for the turn's follow-up calls
+async function chatTurn(body) {
+  const token = await humanToken();
+  try {
+    const r = await post("/v1/chat/completions", body, { "X-Turnstile": token });
+    C.ticket[body.model] = r.headers.get("X-Turn-Ticket");
+    C.quota[body.model] = { left: +r.headers.get("X-Turns-Left"), reset: +r.headers.get("X-Turns-Reset") };
+    return await r.json();
+  } catch (e) {
+    if (e.status === 429) {
+      let reset = null; try { reset = JSON.parse(e.text).error.reset; } catch {}
+      C.quota[body.model] = { left: 0, reset };
+      throw new Error(`you've used your ${C.limit} turns on ${shortName(body.model)} for today${reset ? `; more ${untilText(reset)}` : ""}`);
+    }
+    throw e;
+  }
+}
+function untilText(t) {
+  const m = Math.max(1, Math.round((t - Date.now()) / 60000));
+  return m < 60 ? `in ${m} min` : `in ${Math.round(m / 60)} h`;
+}
+const ticketHdr = (model) => ({ "X-Turn-Ticket": C.ticket[model] || "" });
+
+function lensArgs(layers, k) {                        // the request fields that ask for the lens (client_simple.lens_args)
+  return { vllm_xargs: { output_jlens: JSON.stringify({ layers: layers.map(Number), top_k: k }), hs_mode: "all_tokens",
+                         hooks_on: "both", run_id: crypto.randomUUID() }, return_token_ids: true };
+}
+
+const SERVED = /serves MIA layers (\d+)\.\.(\d+)(?:, with gaps: \[([\d,\s]*)\])?/;
+const KNOWN_LAYERS = { "Qwen/Qwen3.5-9B": [1, 32], "thinkingmachines/Inkling-2-Mini": [1, 49] };   // no probe needed
+async function lensLayers(model) {                    // else ask for a layer no lens has: the refusal names the served ones
+  if (C.layers[model]) return C.layers[model];
+  if (KNOWN_LAYERS[model]) { const [a, b] = KNOWN_LAYERS[model]; return (C.layers[model] = Array.from({ length: b - a + 1 }, (_, j) => a + j)); }
+  try {
+    await chatTurn({ model, messages: [{ role: "user", content: "x" }], max_tokens: 1, temperature: 0, ...lensArgs([1000000], 1) });
+  } catch (e) {
+    const m = (e.text || e.message).match(SERVED);
+    if (!m) throw new Error(`cannot read the lens layers from the server's answer: ${e.message}`);
+    C.layers[model] = m[3] ? m[3].split(",").filter((x) => x.trim()).map(Number).sort((a, b) => a - b)
+                           : Array.from({ length: +m[2] - +m[1] + 1 }, (_, j) => +m[1] + j);
+    return C.layers[model];
+  }
+  throw new Error("the server accepted a lens layer it cannot serve; is MIA_WORKER=jlens?");
+}
+
+// a /v1/mia/delivered body (safetensors, format mia-delivered-v1) -> {layer: {ids, logprobs}} for sample 0
+function f16(h) {
+  const s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 0x1f, f = h & 0x3ff;
+  if (e === 0) return s * 2 ** -14 * (f / 1024);
+  if (e === 31) return f ? NaN : s * Infinity;
+  return s * 2 ** (e - 15) * (1 + f / 1024);
+}
+function parseDelivery(buf) {
+  const dv = new DataView(buf), n = Number(dv.getBigUint64(0, true));
+  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n)));
+  const meta = header.__metadata__ || {}; delete header.__metadata__;
+  if (meta.format !== "mia-delivered-v1") throw new Error(`unexpected payload format ${JSON.stringify(meta.format)}`);
+  const FIELDS = { lens_ids: "ids", lens_logprobs: "logprobs" }, lens = {};
+  for (const [name, info] of Object.entries(header)) {
+    const parts = name.split("/");
+    if (parts.length !== 3 || parts[0] !== "0" || !(parts[2] in FIELDS)) continue;
+    const [lo, hi] = info.data_offsets, at = 8 + n + lo, cnt = info.shape.reduce((a, b) => a * b, 1);
+    const flat = new Array(cnt), sz = (hi - lo) / cnt;
+    for (let j = 0; j < cnt; j++) {
+      const o = at + j * sz;
+      flat[j] = info.dtype === "F32" ? dv.getFloat32(o, true) : info.dtype === "I32" ? dv.getInt32(o, true)
+        : info.dtype === "I64" ? Number(dv.getBigInt64(o, true)) : info.dtype === "U8" ? dv.getUint8(o)
+        : info.dtype === "F16" ? f16(dv.getUint16(o, true))
+        : info.dtype === "BF16" ? new Float32Array(new Uint32Array([dv.getUint16(o, true) << 16]).buffer)[0]
+        : (() => { throw new Error(`unknown dtype ${info.dtype}`); })();
+    }
+    const cols = info.shape[info.shape.length - 1], rows = [];
+    for (let r = 0; r < cnt / cols; r++) rows.push(flat.slice(r * cols, (r + 1) * cols));
+    (lens[+parts[1]] ||= {})[FIELDS[parts[2]]] = rows;
+  }
+  return lens;
+}
+async function readLens(raw, model) {                 // one shot: the server forgets the readout once sent
+  const mark = raw.mia;
+  if (!mark || !mark.items || !mark.items.length) throw new Error("the response has no `mia` block: is the server running with MIA_WORKER=jlens?");
+  const item = mark.items[0];
+  const q = new URLSearchParams({ id: raw.id, item: item.item, n: item.n, kind: mark.kind, model });
+  if (item.key) q.set("key", item.key);
+  if (item.layers) q.set("layers", item.layers.map(Number).join(","));
+  for (let a = 0; ; a++) {
+    try { return parseDelivery(await (await px(`/v1/mia/delivered?${q}`, { headers: ticketHdr(model) })).arrayBuffer()); }
+    catch (e) { if (e.status === 504 && a < 4) { await sleep(1000 * (1 + a)); continue; } throw e; }
+  }
+}
+
+// token ids -> strings: the model's tokenizer.json from the Hub in the browser, else the server's /detokenize
+async function localTok(model) {
+  if (!(model in C.tok)) C.tok[model] = (async () => {
+    try {
+      const { AutoTokenizer, env } = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3");
+      env.allowLocalModels = false;
+      return await AutoTokenizer.from_pretrained(model);
+    } catch (e) { console.warn(`no Hub tokenizer for ${model}; using the server's /detokenize`, e); return null; }
+  })();
+  return C.tok[model];
+}
+async function detokenize(model, ids) {
+  const V = (C.vocab[model] ||= new Map());
+  const todo = [...new Set(ids)].filter((i) => !V.has(i));
+  if (todo.length) {
+    const tok = await localTok(model);
+    if (tok) for (const i of todo) V.set(i, tok.decode([i], { skip_special_tokens: false, clean_up_tokenization_spaces: false }));
+    else {
+      let next = 0;
+      const worker = async () => { while (next < todo.length) { const i = todo[next++];
+        V.set(i, (await (await post("/detokenize", { model, tokens: [i] }, ticketHdr(model))).json()).prompt); } };
+      await Promise.all(Array.from({ length: 16 }, worker));
+    }
+  }
+  return V;
+}
+
+// presets.py: per-model band layouts, and who said what in a templated prompt
+const INKLING = "thinkingmachines/Inkling-2-Mini", QWEN35_HYBRID = new Set(["Qwen/Qwen3.5-9B", "Qwen/Qwen3.5-9B-Base"]);
+const range = (a, b) => Array.from({ length: b - a }, (_, j) => a + j);
+const INK_SEGMENTS = [["post", "POST · B18–23", "plain", range(43, 49)], ["p3", "LOOP PASS 3 · B6–17", "loop", range(31, 43)],
+                      ["p2", "LOOP PASS 2 · B6–17", "loop", range(19, 31)], ["p1", "LOOP PASS 1 · B6–17", "loop", range(7, 19)],
+                      ["pre", "PRE · B0–5", "plain", range(1, 7)]];
+function inklingLabel(L) {
+  if (L === 49) return "L49 FIN.MIX";
+  const v = L - 1;
+  if (v < 6) return `L${L} B${v}`;
+  if (v < 42) return `L${L} B${6 + (v - 6) % 12}·p${1 + Math.floor((v - 6) / 12)}`;
+  return `L${L} B${18 + v - 42}`;
+}
+function quarters(body) {
+  if (!body.length) return [];
+  const n = body.length, cuts = [0, 1, 2, 3, 4].map((q) => Math.round(n * q / 4)), out = [];
+  for (let q = 4; q > 0; q--) {
+    const part = body.slice(cuts[q - 1], cuts[q]);
+    if (part.length) out.push({ id: `q${q}`, title: part.length > 1 ? `Q${q} · L${part[0]}–${part[part.length - 1]}` : `Q${q} · L${part[0]}`,
+                                tone: "plain", layers: part });
+  }
+  return out;
+}
+function layoutOf(model, layers) {
+  layers = [...layers].map(Number).sort((a, b) => a - b);
+  const fin = layers[layers.length - 1], body = layers.slice(0, -1);
+  const labels = Object.fromEntries(layers.map((L) => [L, `L${L}`]));
+  const base = { short: model.split("/").pop(), labels, marks: {}, mark_legend: "" };
+  if (model === INKLING && layers.length === 49 && layers.every((L, j) => L === j + 1))
+    return { ...base, kind: "looped", title: "LAYER VISITS × TOKEN · LOOPED: B6–17 RUN 3×",
+             labels: Object.fromEntries(layers.map((L) => [L, inklingLabel(L)])),
+             bands: [{ id: "fin", title: "FINAL MIX", tone: "final", layers: [49] },
+                     ...INK_SEGMENTS.map(([id, title, tone, ls]) => ({ id, title, tone, layers: ls }))] };
+  const bands = [{ id: "fin", title: "FINAL", tone: "final", layers: [fin] }, ...quarters(body)];
+  labels[fin] = `L${fin} FINAL`;
+  if (QWEN35_HYBRID.has(model) && fin === 32)
+    return { ...base, kind: "hybrid", title: "LAYER × TOKEN · HYBRID ATTENTION", bands,
+             marks: Object.fromEntries(layers.filter((L) => L % 4 === 0).map((L) => [L, "◆"])),
+             mark_legend: "◆ FULL ATTENTION · OTHERS LINEAR (GATED DELTA)" };
+  return { ...base, kind: "plain", title: "LAYER × TOKEN", bands };
+}
+function onlyLayers(lay, layers) {
+  const keep = new Set(layers.map(Number));
+  return { ...lay, bands: lay.bands.map((b) => ({ ...b, layers: b.layers.filter((L) => keep.has(L)) })).filter((b) => b.layers.length) };
+}
+const noThinkKwargs = (model) => model === INKLING ? { reasoning_effort: "none" } : { enable_thinking: false };
+const INK_MARKERS = { "<|message_system|>": "SYS", "<|message_user|>": "USR", "<|message_model|>": "MDL", "<|message_tool|>": "TOOL" };
+const CHATML_ROLES = { system: "SYS", user: "USR", assistant: "MDL", tool: "TOOL" };
+function rolesOf(toks) {
+  const out = []; let cur = "USR";
+  toks.forEach((t, j) => {
+    if (t in INK_MARKERS) cur = INK_MARKERS[t];
+    else if (t === "<|im_start|>" && j + 1 < toks.length) cur = CHATML_ROLES[toks[j + 1].trim()] || cur;
+    out.push(cur);
+  });
+  return out;
+}
+
+// one chat turn with its lens: the same shape server.py's POST /api/chat returned
+async function lensChat({ model, messages, max_tokens, think, top_k, layers }) {
+  const served = await lensLayers(model);
+  let ask = served;
+  if (layers) {
+    const bad = layers.filter((L) => !served.includes(L));
+    if (bad.length) throw new Error(`layers ${bad} are not served by this lens (it serves ${served[0]}..${served[served.length - 1]})`);
+    ask = [...new Set([...layers, served[served.length - 1]])].sort((a, b) => a - b);
+  }
+  const t0 = performance.now();
+  const raw = await chatTurn({
+    model, messages, max_tokens, temperature: 0, ...lensArgs(ask, top_k),
+    ...(think ? {} : { chat_template_kwargs: noThinkKwargs(model) }) });
+  const lens = await readLens(raw, model);
+  const got = Object.keys(lens).map(Number).sort((a, b) => a - b);
+  if (!got.length) throw new Error("the delivery carries no lens readout");
+  const choice = raw.choices[0], pids = raw.prompt_token_ids || choice.prompt_token_ids || [], gids = choice.token_ids || [];
+  const ids = [...pids, ...gids];
+  const V = await detokenize(model, [...ids, ...got.flatMap((L) => lens[L].ids.flat())]);
+  const tokens = ids.map((i) => V.get(i));
+  return {
+    text: choice.message.content || "", tokens, n_prompt: pids.length,
+    roles: [...rolesOf(tokens.slice(0, pids.length)), ...gids.map(() => "MDL")],
+    final_layer: got[got.length - 1], layers: got, top_k,
+    layout: onlyLayers(layoutOf(model, served), got),
+    lens: Object.fromEntries(got.map((L) => [L, { top: lens[L].ids.map((row) => row.map((i) => V.get(i))),
+                                                  p: lens[L].logprobs.map((row) => row.map((x) => Math.round(Math.exp(x) * 1e4) / 1e4)) }])),
+    latency_ms: Math.round(performance.now() - t0),
+  };
+}
+
+// ---- lens maths -----------------------------------------------------------------------------------------------
+function pOf(T, r, L, tok) {          // P(tok) of the lens at layer L on row r; null = not in its top-k
+  const d = T.lens[L]; if (!d || r >= d.top.length) return null;
+  const j = d.top[r].indexOf(tok); return j < 0 ? null : d.p[r][j];
+}
+function firstKnow(T, i) {            // first layer whose lens gives token i at least 0.5 (read at row i - 1)
+  for (const L of T.layers) { const p = pOf(T, i - 1, L, T.tokens[i]); if (p !== null && p >= 0.5) return { L, p }; }
+  return null;
+}
+function turnStart(T) {               // first token of this turn's user message: the last USR run of the prompt
+  for (let j = T.n_prompt - 1; j > 0; j--) if (T.roles[j] === "USR" && T.roles[j - 1] !== "USR") return j;
+  return 1;
+}
+function replyCols(T) {
+  const n = T.lens[String(T.final_layer)].top.length, out = [];
+  for (let i = T.n_prompt; i < T.tokens.length && i - 1 < n; i++) out.push(i);
+  return out;
+}
+function profile(T) {                 // per band: mean P(actual next token) over the reply (outside top-k = 0)
+  const cols = replyCols(T);
+  return T.layout.bands.map((b) => {
+    let s = 0, n = 0;
+    for (const L of b.layers) for (const i of cols) { s += pOf(T, i - 1, L, T.tokens[i]) || 0; n++; }
+    return { ...b, mean: n ? s / n : 0 };
+  });
+}
+
+// ---- layer subsets --------------------------------------------------------------------------------------------
+function parseCustom(txt) {
+  const out = new Set();
+  for (const part of txt.split(",").map((x) => x.trim()).filter(Boolean)) {
+    const m = part.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (m) for (let L = +m[1]; L <= +m[2]; L++) out.add(L); else if (/^\d+$/.test(part)) out.add(+part);
+    else throw new Error(`bad layer list part "${part}"`);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+function chosenLayers() {             // null = all; else the subset (the server adds the final layer)
+  const mode = $("lmode").value, body = (S.served || []).slice(0, -1);
+  if (mode === "all" || !S.served) return { layers: null, label: "all" };
+  if (mode === "2nd") return { layers: body.filter((L) => L % 2 === 0), label: "every 2nd" };
+  if (mode === "4th") return { layers: body.filter((L) => L % 4 === 0), label: "every 4th" };
+  if (mode === "last") { const b = S.layout && S.layout.bands[1]; return { layers: b ? b.layers : body, label: b ? b.title.toLowerCase() : "last band" }; }
+  const ls = parseCustom($("lcustom").value);
+  if (!ls.length) throw new Error("custom layers: give a list like 12,24,30-36");
+  return { layers: ls, label: "custom" };
+}
+function updateWarn() {
+  const k = +$("topk").value;
+  $("warn").textContent = (k < 1 || k > CAPS.top_k) ? `top-k must be 1–${CAPS.top_k}` : "";
+  $("lcustom").style.display = $("lmode").value === "custom" ? "" : "none";
+}
+
+// ---- chat: each turn as flowing token text, tinted by its own readout ----------------------------------------
+function renderChat() {
+  const out = [];
+  S.turns.forEach((tn, t) => {
+    const T = tn.T, from = t === 0 ? 0 : tn.start;
+    const parts = [];
+    let start = from;
+    for (let i = from + 1; i <= T.tokens.length; i++) {
+      if (i < T.tokens.length && T.roles[i] === T.roles[start]) continue;
+      const spans = [];
+      for (let k = start; k < i; k++) {
+        const tok = T.tokens[k], tpl = isTpl(tok), kn = k ? firstKnow(T, k) : null;
+        let cls = "tk", style = "";
+        if (tpl || k === 0) cls += " tpl";
+        else if (!kn) cls += " never";
+        else { const a = 0.85 - 0.75 * (T.layers.indexOf(kn.L) / Math.max(1, T.layers.length - 1));
+               style = ` style="background:rgba(34,228,255,${a.toFixed(2)});color:${a > 0.5 ? "#061018" : "#f3f1ff"}"`; }
+        if (t === S.view && k === S.col) cls += " sel";
+        const lab = `token ${k} ${JSON.stringify(tok)}: ` + (k === 0 ? "first token" : kn ? `first P≥0.5 at layer ${kn.L} (${kn.p.toFixed(2)})` : "never reaches P 0.5");
+        spans.push(`<button type="button" class="${cls}"${style} data-t="${t}" data-k="${k}" title="${esc(lab)}" aria-label="${esc(lab)}">${esc(tpl ? tok : tok.replace(/\n/g, "↵\n"))}</button>`);
+      }
+      const role = T.roles[start], who = role === "MDL" ? T.layout.short : role === "USR" ? "operator" : role.toLowerCase();
+      parts.push(`<div class="who ${role}">${role}&gt; ${esc(who)}</div><div class="flow">${spans.join("")}</div>`);
+      start = i;
+    }
+    const bars = [...profile(T)].reverse().map((b) => shade(b.mean)).join("");
+    parts.push(`<button type="button" class="badge" data-turn="${t}" aria-label="open the lens of turn ${t + 1}">lens ▕<span class="bars">${bars}</span>▏ T${t + 1} ▸</button>`);
+    out.push(`<div class="turn${t === S.view ? " viewed" : ""}">${parts.join("")}</div>`);
+  });
+  if (S.pending) out.push(`<div class="turn"><div class="who USR">USR&gt; operator</div><div class="flow plain">${esc(S.pending)}</div><div class="who MDL">▌ ${C.down.has($("model").value) ? "waking the server… (a few minutes)" : "transmitting…"}</div></div>`);
+  if (S.error) out.push(`<div class="err">// error: ${esc(S.error)}</div>`);
+  const m = $("model").value, q = C.quota[m], none = q && q.left === 0;
+  if (!out.length) out.push(`<div class="idle">${none
+    ? `// you've used your ${C.limit} turns on ${esc(shortName(m))} today${q.reset ? `; more ${untilText(q.reset)}` : ""}. try the other model.`
+    : m && C.down.has(m)
+    ? `// ${esc(shortName(m))} is asleep. your first message wakes it: that reply can take a few minutes.`
+    : `// channel idle. pick a model and transmit.`}<br>// ${C.limit} turns per model per day, max ${CAPS.max_tokens} tokens each.</div>`);
+  $("msgs").innerHTML = out.join("");
+  $("msgs").scrollTop = $("msgs").scrollHeight;
+}
+
+// ---- lens pane: turn tabs, depth profile, reply-first grid ---------------------------------------------------
+function renderTabs() {
+  $("tabs").innerHTML = S.turns.map((tn, t) =>
+    `<button type="button" class="btn${t === S.view ? " on" : ""}" data-tab="${t}">[${t === S.view ? "▸" : " "}T${t + 1} · k${tn.k} · ${esc(tn.label)}${tn.think ? "" : " · no-think"}]</button>`).join("");
+}
+function renderProfile() {
+  const tn = cur(), el = $("profile");
+  if (!tn) { el.style.display = "none"; return; }
+  el.style.display = "block";
+  const head = `<div class="ph"><span>T${S.view + 1} · depth profile · mean P(actual next token) over ${replyCols(tn.T).length} reply tokens</span><button type="button" class="btn" id="pfold">${S.profile ? "[-]" : "[+]"}</button></div>`;
+  if (!S.profile) { el.innerHTML = head; return; }
+  el.innerHTML = head + profile(tn.T).map((b) =>
+    `<div class="pl ${b.tone}"><span class="n">${esc(b.title.toLowerCase())}</span><span class="b">${bar(b.mean, 24)}</span><span>${b.mean.toFixed(3)}</span></div>`).join("");
+}
+function renderGrid() {
+  const tn = cur(), g = $("grid");
+  $("empty").style.display = tn ? "none" : "block";
+  renderTabs(); renderProfile();
+  if (!tn) { g.innerHTML = ""; $("cols").innerHTML = ""; return; }
+  const T = tn.T, lay = T.layout, F = String(T.final_layer), start = tn.start;
+  $("probe-title").textContent = lay.title.toLowerCase();
+  $("mark-legend").textContent = lay.mark_legend ? ` · ${lay.mark_legend.toLowerCase()}` : "";
+  $("miss-key").textContent = `not in top-${tn.k}`;
+  $("insp-k").textContent = `top-${tn.k}`;
+  $("lat").textContent = `${T.latency_ms} ms ·`;
+  const nRows = T.lens[F].top.length;
+  const cols = [];
+  const span = (a, b) => { for (let i = Math.max(1, a); i < b && i - 1 < nRows; i++) cols.push(i); };
+  if (S.show.context) span(1, start);
+  if (S.show.prompt) span(start, T.n_prompt);
+  span(T.n_prompt, T.tokens.length);
+  const nCtx = Math.max(0, start - 1), nPr = T.n_prompt - start;
+  $("cols").innerHTML = `<span>columns:</span>`
+    + (nCtx ? `<button type="button" class="btn${S.show.context ? " hot" : ""}" data-show="context">[${S.show.context ? "»" : "«"} ${nCtx} context tokens]</button>` : "")
+    + `<button type="button" class="btn${S.show.prompt ? " hot" : ""}" data-show="prompt">[${S.show.prompt ? "»" : "«"} ${nPr} prompt tokens]</button>`
+    + `<span>reply: ${T.tokens.length - T.n_prompt} tokens</span>`;
+  g.style.gridTemplateColumns = `110px repeat(${cols.length}, minmax(60px, 1fr))`;
+  g.style.minWidth = `${110 + cols.length * 61}px`;
+  const h = [`<span class="corner">layer</span>`];
+  for (const i of cols) {
+    const tok = T.tokens[i], cls = i < start ? " ctx" : i < T.n_prompt ? " p" : "";
+    h.push(`<button type="button" class="hd${cls}${isTpl(tok) ? " tpl" : ""}${i === S.col ? " sel" : ""}" data-i="${i}" aria-label="select column for token ${esc(JSON.stringify(tok))}">${esc(vis(tok))}</button>`);
+  }
+  for (const b of lay.bands) {
+    const open = !S.closed[b.id];
+    h.push(`<button type="button" class="band ${b.tone}" data-band="${b.id}" aria-expanded="${open}"><span>${open ? "[-]" : "[+]"} ${esc(b.title.toLowerCase())} · ${b.layers.length} row${b.layers.length > 1 ? "s" : ""}</span></button>`);
+    if (!open) continue;
+    for (const L of [...b.layers].reverse()) {
+      const mk = lay.marks[L] ? ` <span class="mk">${lay.marks[L]}</span>` : "";
+      h.push(`<span class="lab${String(L) === F ? " final" : ""}">${esc(lay.labels[L] || "L" + L)}${mk}</span>`);
+      const d = T.lens[L];
+      for (const i of cols) {
+        const r = i - 1, top = d.top[r][0], p = pOf(T, r, L, T.tokens[i]);
+        let cls = p === null ? "c miss" : p > 0.45 ? "c hi" : "c";
+        if (i === S.col) cls += " sel";
+        if (S.pin && S.pin.L == L && S.pin.i === i) cls += " pin";
+        const st = p === null ? "" : ` style="background:${heat(p)}"`;
+        h.push(`<button type="button" class="${cls}"${st} data-l="${L}" data-i="${i}" aria-label="layer ${L}, predicting ${esc(JSON.stringify(T.tokens[i]))}: top-1 ${esc(JSON.stringify(top))}, P ${p === null ? "not in top-k" : p.toFixed(3)}">${esc(vis(top))}</button>`);
+      }
+    }
+  }
+  g.innerHTML = h.join("");
+}
+
+function select(i, scroll) {
+  S.col = i;
+  document.querySelectorAll(".sel").forEach((e) => e.classList.remove("sel"));
+  document.querySelectorAll(`#grid [data-i="${i}"],[data-t="${S.view}"][data-k="${i}"]`).forEach((e) => e.classList.add("sel"));
+  if (scroll) { const hd = document.querySelector(`#grid .hd[data-i="${i}"]`); if (hd) hd.scrollIntoView({ block: "nearest", inline: "center" }); }
+}
+function view(t, col) {                // open turn t's lens, optionally at a column (expanding prompt/context to reach it)
+  const changed = t !== S.view;
+  S.view = t; S.pin = null;
+  const tn = cur();
+  if (col !== undefined) {
+    if (col < tn.start) S.show.context = true; else if (col < tn.T.n_prompt) S.show.prompt = true;
+  }
+  S.col = col !== undefined ? col : tn.T.n_prompt;
+  if (changed || col !== undefined) { renderGrid(); renderChat(); }
+  select(S.col, true); inspect(null);
+}
+
+// ---- inspector: the top-k of the hovered cell, or of the pinned one ------------------------------------------
+function inspect(cell) {
+  const tn = cur(), body = $("insp-body");
+  if (!tn || !cell) { body.innerHTML = `<span class="plain">hover a cell; click to pin it.</span>`; return; }
+  const T = tn.T, { L, i } = cell, r = i - 1, d = T.lens[L];
+  const lab = (T.layout.labels[L] || "L" + L).trim();
+  const rows = d.top[r].map((tok, j) => {
+    const q = d.p[r][j], hit = tok === T.tokens[i];
+    return `<div class="row${hit ? " hit" : ""}"><span>${hit ? "▸" : " "}</span><span class="t">${esc(vis(tok))}</span><span class="bar">${bar(q)}</span><span>${q.toFixed(3)}</span></div>`;
+  }).join("");
+  const pinned = S.pin && S.pin.L == L && S.pin.i === i ? " · pinned" : "";
+  body.innerHTML = `<div class="head">T${S.view + 1} · ${esc(lab)} · pos ${r} (${esc(vis(T.tokens[r]))}) → next ${esc(vis(T.tokens[i]))}${pinned}</div>${rows}`;
+}
+
+// ---- server ---------------------------------------------------------------------------------------------------
+async function loadConn() {            // the proxy URL and Turnstile site key: config.json next to this page (deploy)
+  try {
+    const r = await fetch("./config.json", { cache: "no-store" });
+    if (r.ok) { const c = await r.json(); C.proxy = (c.proxy || "").replace(/\/+$/, ""); C.turnstile = c.turnstile || ""; }
+  } catch {}
+}
+const KNOWN_MODELS = ["Qwen/Qwen3.5-9B", "thinkingmachines/Inkling-2-Mini"];   // offered even when nothing answers
+const shortName = (m) => m.split("/").pop();
+function quotaLine(m) {
+  const q = C.quota[m];
+  if (!q) return "";
+  return q.left > 0 ? `${q.left}/${C.limit} turns left today` : `0/${C.limit} turns left${q.reset ? ` · more ${untilText(q.reset)}` : ""}`;
+}
+function updateStatus(offline) {       // the link indicator and the chosen model's turns left
+  const m = $("model").value, link = $("link");
+  $("eps").textContent = quotaLine(m);
+  link.className = offline ? "down" : C.down.has(m) ? "wait" : "up";
+  link.textContent = offline ? "○ offline" : C.down.has(m) ? "◌ asleep" : "● up";
+  link.title = offline ? "the console's backend cannot be reached" : C.down.has(m)
+    ? `${m}'s server is asleep: your first message wakes it (a few minutes)` : `${m}'s server is up`;
+}
+async function refreshModels() {       // which servers are up and how many turns are left; never wakes a server
+  let res = null;
+  try { res = await (await px("/status")).json(); } catch {}
+  const list = res ? res.models : KNOWN_MODELS.map((id) => ({ id, warm: false }));
+  if (res) C.limit = res.limit;
+  C.down = new Set(list.filter((x) => !x.warm).map((x) => x.id));
+  for (const x of list) if (x.left !== undefined) C.quota[x.id] = { left: x.left, reset: x.reset };
+  const sel = $("model"), keep = sel.value, ids = list.map((x) => x.id);
+  sel.innerHTML = ids.map((m) => `<option value="${esc(m)}">${esc(m)}${C.down.has(m) ? " · asleep" : ""}</option>`).join("");
+  if (keep && ids.includes(keep)) sel.value = keep;
+  if (sel.value !== keep) reset();
+  updateStatus(!res); renderChat();
+  await loadLens();
+}
+async function loadLens() {           // the lens's layers and the model's bands, for the layer presets
+  S.served = null; S.layout = null;
+  const model = $("model").value;
+  if (!model || (C.down.has(model) && !KNOWN_LAYERS[model])) return;   // an unknown asleep model: read on the first send
+  try {
+    S.served = await lensLayers(model); S.layout = layoutOf(model, S.served);
+  } catch (e) { S.error = `lens: ${e.message}`; renderChat(); }
+}
+
+async function send(text) {
+  let sub;
+  const k = Math.round(+$("topk").value), max = Math.round(+$("maxtok").value);
+  try {
+    sub = chosenLayers();
+    if (!(k >= 1 && k <= CAPS.top_k)) throw new Error(`top-k must be 1–${CAPS.top_k}`);
+    if (!(max >= 1 && max <= CAPS.max_tokens)) throw new Error(`max must be 1–${CAPS.max_tokens}`);
+  } catch (e) { S.error = e.message; renderChat(); return false; }
+  S.busy = true; S.pending = text; S.error = null; $("send").disabled = true; renderChat();
+  const messages = [...S.messages, { role: "user", content: text }];
+  try {
+    const body = { model: $("model").value, messages, think: S.think, top_k: k, max_tokens: max };
+    if (sub.layers) body.layers = sub.layers;
+    const T = await lensChat(body);
+    S.messages = [...messages, { role: "assistant", content: T.text }];
+    S.turns.push({ T, k: T.top_k, label: sub.label, think: S.think, start: turnStart(T) });
+    S.show = { prompt: false, context: false };
+    S.view = -1;
+    S.busy = false; S.pending = null; $("send").disabled = false;
+    view(S.turns.length - 1);
+    refreshModels();                    // it answered: now up, one turn fewer
+    return true;
+  } catch (e) { S.error = e.message; }
+  S.busy = false; S.pending = null; $("send").disabled = false;
+  renderChat(); updateStatus(false);
+  return false;
+}
+
+function reset() { S.messages = []; S.turns = []; S.view = -1; S.col = -1; S.pin = null; S.error = null; renderChat(); renderGrid(); inspect(null); }
+
+// ---- wiring ---------------------------------------------------------------------------------------------------
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const t = $("msg").value.trim();
+  if (t && !S.busy && $("model").value) { $("msg").value = ""; if (!(await send(t))) $("msg").value = t; }
+});
+$("msg").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("form").requestSubmit(); } });
+$("think").addEventListener("click", () => { S.think = !S.think; const b = $("think"); b.setAttribute("aria-pressed", String(S.think)); b.textContent = S.think ? "[x] think" : "[ ] think"; b.classList.toggle("hot", S.think); });
+["topk", "lmode"].forEach((id) => ["input", "change"].forEach((ev) => $(id).addEventListener(ev, updateWarn)));
+$("purge").addEventListener("click", reset);
+$("model").addEventListener("change", () => { updateStatus(false); reset(); loadLens(); });
+$("fold").addEventListener("click", () => document.body.classList.add("folded"));
+$("rail").addEventListener("click", () => document.body.classList.remove("folded"));
+$("msgs").addEventListener("click", (e) => {
+  const bd = e.target.closest("[data-turn]"); if (bd) { view(+bd.dataset.turn); return; }
+  const b = e.target.closest("[data-k]"); if (b) view(+b.dataset.t, +b.dataset.k);
+});
+$("tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) view(+b.dataset.tab); });
+$("profile").addEventListener("click", (e) => { if (e.target.id === "pfold") { S.profile = !S.profile; renderProfile(); } });
+$("cols").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-show]"); if (!b) return;
+  S.show[b.dataset.show] = !S.show[b.dataset.show]; renderGrid(); select(S.col, false);
+});
+$("grid").addEventListener("click", (e) => {
+  const band = e.target.closest("[data-band]");
+  if (band) { S.closed[band.dataset.band] = !S.closed[band.dataset.band]; renderGrid(); select(S.col, false); return; }
+  const c = e.target.closest(".c");
+  if (c) {
+    const cell = { L: c.dataset.l, i: +c.dataset.i };
+    const same = S.pin && S.pin.L == cell.L && S.pin.i === cell.i;
+    document.querySelectorAll("#grid .pin").forEach((x) => x.classList.remove("pin"));
+    S.pin = same ? null : cell;
+    if (!same) c.classList.add("pin");
+    select(cell.i, false); inspect(S.pin || cell); return;
+  }
+  const hd = e.target.closest("[data-i]"); if (hd) select(+hd.dataset.i, false);
+});
+$("grid").addEventListener("mouseover", (e) => { const c = e.target.closest(".c"); if (c) inspect({ L: c.dataset.l, i: +c.dataset.i }); });
+$("grid").addEventListener("mouseleave", () => inspect(S.pin));
+updateWarn(); renderChat(); renderGrid();
+loadConn().then(() => { loadTurnstile(C.turnstile).catch((e) => { S.error = e.message; renderChat(); }); return refreshModels(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+name = "jlens-proxy"
+main = "worker.js"
+compatibility_date = "2025-11-01"
+
+# Per-visitor turn quotas and the servers' last-contact times
+[[durable_objects.bindings]]
+name = "GATE"
+class_name = "Gate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Gate"]
+
+# Secrets, never committed (npx wrangler secret put <NAME>):
+#   ENDPOINTS         [{"name":"qwen","url":"https://…/v1","key":"…","models":["Qwen/Qwen3.5-9B"]},
+#                      {"name":"inkling","url":"https://…/v1","key":"…","models":["thinkingmachines/Inkling-2-Mini"]}]
+#   TURNSTILE_SECRET  the Turnstile widget's secret key
+#   TICKET_SECRET     a long random string

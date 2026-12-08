@@ -1,0 +1,44 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # push the built site to the gh-pages branch
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      # The JLENS console reads its proxy URL and Turnstile site key from config.json next to it. The proxy holds the
+      # model servers' keys; these two public values are all the browser gets.
+      - name: Write the JLENS console config
+        env:
+          JLENS_PROXY_URL: ${{ secrets.JLENS_PROXY_URL }}
+          JLENS_TURNSTILE_SITEKEY: ${{ secrets.JLENS_TURNSTILE_SITEKEY }}
+        run: |
+          test -n "$JLENS_PROXY_URL" || { echo "::warning::JLENS_PROXY_URL secret is not set; the console will show offline"; exit 0; }
+          node -e 'require("fs").writeFileSync("dist/artifacts/jlens/config.json", JSON.stringify({proxy: process.env.JLENS_PROXY_URL, turnstile: process.env.JLENS_TURNSTILE_SITEKEY || ""}))'
+
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages

@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import TerminalPrompt from "@/components/TerminalPrompt";
 import TerminalWindow from "@/components/TerminalWindow";
 import FlowAnimation from "@/components/FlowAnimation";
-import { Github, Linkedin, Mail, BookOpen, Code2, GraduationCap, Twitter } from "lucide-react";
+import { Github, Linkedin, Mail, BookOpen, Code2, GraduationCap, Twitter, Boxes } from "lucide-react";
 import { useState, KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import profilePic from "@/assets/tron-ichigo.jpg";
@@ -18,6 +18,7 @@ const Index = () => {
       if (cmd === "about") navigate("/about");
       else if (cmd === "projects") navigate("/projects");
       else if (cmd === "blog") navigate("/blog");
+      else if (cmd === "artifacts") navigate("/artifacts");
       else if (cmd === "home" || cmd === "index") navigate("/");
       else if (cmd === "flow") {
         setShowFlow(!showFlow);
@@ -70,6 +71,13 @@ const Index = () => {
                 <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 <span>blog</span>
               </Link>
+              <Link
+                to="/artifacts"
+                className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 text-xs sm:text-sm border border-primary/30 rounded hover:border-primary hover:bg-primary/10 transition-all terminal-glow"
+              >
+                <Boxes className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>artifacts</span>
+              </Link>
             </div>
           </div>
         </div>
@@ -120,8 +128,8 @@ const Index = () => {
                   and understanding why they break when they do.
                 </p>
                 <p className="leading-relaxed text-muted-foreground">
-                  Currently exploring pre-doctoral and research engineer roles —
-                  with a strong interest in foundational models, efficient training,
+                  Currently a Researcher at Domyn, working on knowledge graphs and information retrieval,
+                  with a continued interest in foundational models, efficient training,
                   and real-world deployment at scale.
                 </p>
               </div>
